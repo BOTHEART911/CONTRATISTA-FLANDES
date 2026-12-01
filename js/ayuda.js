@@ -183,6 +183,10 @@
               return 'En **RELACIÓN DE PLANILLA** escribe primero la **Base de cotización**: mientras esté vacía, salud, pensión y ARL quedan bloqueados. ' +
                      'Al escribirla se llenan solos: **salud ' + p(c.PLANILLA_PCT_SALUD, '12.5') + ' %**, **pensión ' + p(c.PLANILLA_PCT_PENSION, '16') + ' %** y **ARL ' + p(c.PLANILLA_PCT_ARL, '0.522') + ' %** de la base, redondeados hacia arriba a la centena (base 1.750.905: 218.900, 280.200 y 9.200).\n' +
                      '**Deben quedar iguales a los de la planilla que adjuntas.** Si tu planilla dice otra cosa, corrígelos a mano. Lo mismo pasa en la **planilla anexa**.'; } },
+          { texto: '¿Cuál es la base mínima?', responde: function () {
+              return 'La **base de cotización** tiene que ser **mínimo el 40 % de lo que cobras** en la cuenta (cobras 2.600.000: base de 1.040.000 o más).\n' +
+                     'Si la planilla es la del mes en que **empezó tu contrato**, el mínimo va en proporción a los días de contrato de ese mes (empezaste el 12 de septiembre: 19 días, base mínima de 658.667). Con **planilla anexa** se suman las dos bases.\n' +
+                     'Si te quedas corto, la app te lo dice debajo de la base y no deja radicar hasta que la corrijas. No aplica a la planilla de empleados de una empresa (NIT).'; } },
           { texto: 'Mi empresa paga la planilla de sus empleados', responde: function () {
               return 'Si tu contrato está a nombre de una **empresa (NIT)** y la planilla que pagas es la de tus **empleados** (tipo E, sin base de cotización propia), en **RELACIÓN DE PLANILLA** marca **«Mi planilla es de los empleados de la empresa»**.\n' +
                      'La base de cotización desaparece. Escribe el **total a pagar de cada subsistema** de tu soporte: en salud, la suma de todas las EPS; en pensión, la de todas las AFP (con el fondo de solidaridad); en ARL, el total de la ARL. Y la **fecha de pago** que dice tu soporte.\n' +

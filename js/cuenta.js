@@ -442,6 +442,8 @@
     if (b.id === 'planilla' && (planillaRepetida('planilla') || planillaRepetida('planillaA'))) {
       return { clase: 'falta', icono: '!', detalle: planillaRepetida('planilla') ? 'N° de planilla ya usado' : 'N° de planilla anexa repetido' };
     }
+    /* 01/12 · la base por debajo del 40 % de lo cobrado no deja el bloque listo */
+    if (b.id === 'planilla' && baseMinimaMal()) return { clase: 'falta', icono: '!', detalle: 'Base por debajo del mínimo (' + K.pesos(baseMinimaMal().min) + ')' };
     /* 26/11 · planilla de empleados: la fecha de pago tiene que ser real y no futura */
     if (b.id === 'planilla' && (fechaPagoMala('') || fechaPagoMala('A'))) {
       return { clase: 'falta', icono: '!', detalle: 'Revisa la fecha de pago de la planilla' };
@@ -811,6 +813,10 @@
     var baseInp = K.$$('.cta-inp', s).filter(function (i) { return i.dataset.campo === 'base'; })[0];
     if (baseInp) baseInp.addEventListener('input', pintarSolidario);
     pintarSolidario();
+    /* 01/12 · base mínima: el aviso sale debajo de la base, al escribir */
+    var revMin = avisoBaseMinima(baseInp);
+    sel.addEventListener('change', revMin);
+    empP.alCambiar(revMin);
 
     /* La planilla anexa se abre solo si hace falta: son otros nueve campos
        que el 90% de la gente no usa nunca. */
@@ -835,6 +841,11 @@
     var empA = casillaEmpleados(det, 'A');
     campoPesos(det, 'baseA', 'Base de cotización (anexa)', '');
     empA.pintar();
+    /* 01/12 · con anexa, las dos bases se suman: el aviso de la principal se repinta */
+    var baseAInp = K.$$('.cta-inp', det).filter(function (i) { return i.dataset.campo === 'baseA'; })[0];
+    if (baseAInp) baseAInp.addEventListener('input', revMin);
+    inPlanA.addEventListener('input', revMin);
+    sel2.addEventListener('change', revMin);
     var inSaludA = campoPesos(det, 'saludA', 'Aportes a salud (anexa)', '');
     var inPensionA = campoPesos(det, 'pensionA', 'Aportes a pensión (anexa)', '');
     var inRiesgosA = campoPesos(det, 'riesgosA', 'Aportes a ARL (anexa)', '');
@@ -854,6 +865,7 @@
       revPlanA();
       empA.repintar();   /* 26/11 · la casilla de empleados también se desmarca */
       anexaSolos();   /* sin base, los aportes vuelven a quedar bloqueados */
+      revMin();
       K.aviso('Planilla anexa vacía. Se guardará así.', 'info');
     });
     det.appendChild(limpiar);
@@ -891,6 +903,80 @@
         (x.anexa ? ' (planilla anexa)' : '') + '. Escribe el N° de la planilla que pagaste para esta cuenta.';
     }
     return '';
+  }
+
+  /* ---------- 01/12 · BASE DE COTIZACIÓN MÍNIMA (Oss) ----------
+
+     La base (IBC) tiene que ser mínimo el 40 % de lo que se cobra en la
+     cuenta, proporcional a los días del contrato dentro del mes de la
+     planilla (mes comercial de 30 días): la cuenta 1 trae la planilla del
+     mes en que empezó el contrato, con unos pocos días. Con planilla anexa
+     se suman las dos bases y los días de los dos meses. No aplica a persona
+     jurídica (NIT) ni a la planilla de empleados. Es la misma cuenta del
+     CORE (Base1201.gs), que es el que decide al guardar; sin las fechas del
+     contrato (CORE viejo) aquí no se mide. */
+  var MESES_BM = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+
+  function fechaBM(v) {
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(v || '').trim());
+    return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 12) : null;
+  }
+
+  function diasBM(ini, fin, mi, y) {
+    if (!ini) return 30;
+    var a = new Date(y, mi, 1, 12), b = new Date(y, mi + 1, 0, 12);
+    var x = ini > a ? ini : a, z = (fin && fin < b) ? fin : b;
+    if (z < x) return 0;
+    var d1 = Math.min(x.getDate(), 30);
+    var d2 = z.getDate() === b.getDate() ? 30 : Math.min(z.getDate(), 30);
+    return Math.max(0, Math.min(30, d2 - d1 + 1));
+  }
+
+  function baseMinima() {
+    if (!E || !E.contratoIni || E.esNit || esEmp('')) return null;
+    var cobro = K.aNumero(D.cobro);
+    if (!(cobro > 0)) return null;
+    var ref = fechaBM(D.inicioPeriodo), ini = fechaBM(E.contratoIni), fin = fechaBM(E.contratoFin);
+    var anexa = !!(String(D.planillaA || '').trim() || K.aNumero(D.baseA));
+    var meses = [D.mesPlanilla].concat(anexa ? [D.mesPlanillaA] : []), dias = 0, partes = [];
+    for (var i = 0; i < meses.length; i++) {
+      var mi = MESES_BM.indexOf(String(meses[i] || '').trim().toUpperCase());
+      if (mi < 0) return null;
+      var y = ref ? ref.getFullYear() : new Date().getFullYear(), dm = ref ? mi - ref.getMonth() : 0;
+      if (dm > 6) y--; else if (dm < -6) y++;
+      var d = diasBM(ini, fin, mi, y);
+      dias += d; partes.push(d + ' días de ' + MESES_BM[mi].toLowerCase());
+    }
+    dias = Math.min(30, dias);
+    if (!dias) return null;
+    var base = K.aNumero(D.base) + (anexa ? K.aNumero(D.baseA) : 0);
+    var min = Math.ceil(cobro * (E.pctBase || 0.4) * dias / 30);
+    return { min: min, base: base, cobro: cobro, anexa: anexa, proporcional: dias < 30, detalle: partes.join(' y '), ok: base >= min };
+  }
+
+  /* El mínimo que no se cumple (con la base ya escrita), o null. */
+  function baseMinimaMal() {
+    if (!String(D.base || '').trim()) return null;
+    var r = baseMinima();
+    return r && !r.ok ? r : null;
+  }
+
+  function avisoBaseMinima(inp) {
+    var p = K.nodo('<p class="cta-error" role="alert" hidden></p>');
+    if (inp) inp.parentNode.appendChild(p);
+    function revisar() {
+      var r = baseMinimaMal();
+      p.hidden = !r;
+      p.textContent = r ? 'Tu base de cotización' + (r.anexa ? ' (sumando la anexa)' : '') + ' tiene que ser mínimo ' + K.pesos(r.min) +
+        ': el 40 % de lo que cobras (' + K.pesos(r.cobro) + ')' + (r.proporcional ? ', proporcional a ' + r.detalle + ' de contrato' : '') + '.' : '';
+      if (inp) {
+        inp.classList.toggle('cta-inp--mal', !!r);
+        if (r) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+      }
+    }
+    if (inp) inp.addEventListener('input', revisar);
+    revisar();
+    return revisar;
   }
 
   /* El aviso debajo del campo, al escribir. Devuelve la función que lo repinta. */
