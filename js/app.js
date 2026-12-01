@@ -1192,10 +1192,14 @@
       dato('Costos o deducciones', c.costos)
     ]));
 
+    /* 01/12 · terminación anticipada registrada por Contratación (Terminacion1201.gs) */
+    var tA = c.terminacion;
     caja.appendChild(grupo('El plazo', [
       dato('Fecha de inicio', c.fechaInicio),
       dato('Fecha de terminación', c.fechaTermino),
-      dato('Tiempo de ejecución', c.ejecucion)
+      dato('Tiempo de ejecución', c.ejecucion),
+      tA ? dato('Terminación anticipada', 'Prestas servicios hasta el ' + tA.fecha + (tA.acta ? ' (acta del ' + tA.acta + ')' : '') +
+        ' · ' + tA.informes + ' informes · valor ejecutado ' + plata(tA.ejecutado), true) : null
     ]));
 
     caja.appendChild(grupo('La plata', [
@@ -1320,7 +1324,9 @@
       var fIni = campoFecha(f, D, 'fechaInicio', 'Fecha de inicio',
         'La que dice tu ACTA DE INICIO.', c.fechaInicio);
       var fFin = campoFecha(f, D, 'fechaTermino', 'Fecha de terminación',
-        'Corrobórala en el acta de inicio.', c.fechaTermino);
+        c.terminacion ? 'Tu contrato tuvo terminación anticipada: esta fecha la registró Contratación con el acta.' : 'Corrobórala en el acta de inicio.', c.terminacion ? c.terminacion.fecha : c.fechaTermino);
+      /* 01/12 · con terminación anticipada la fecha no se cambia (el CORE tampoco la toma) */
+      if (c.terminacion) { fFin.removeAttribute('data-kit-fecha'); fFin.disabled = true; fFin.classList.add('campo--quieto'); }
 
       /* 26/11 · la adición no se configura alargando la fecha (caso YOHAINA):
          aviso fijo junto a la fecha y, si el plazo crece, la casilla del acta */
