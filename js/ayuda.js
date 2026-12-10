@@ -191,6 +191,10 @@
               return 'Si tu contrato está a nombre de una **empresa (NIT)** y la planilla que pagas es la de tus **empleados** (tipo E, sin base de cotización propia), en **RELACIÓN DE PLANILLA** marca **«Mi planilla es de los empleados de la empresa»**.\n' +
                      'La base de cotización desaparece. Escribe el **total a pagar de cada subsistema** de tu soporte: en salud, la suma de todas las EPS; en pensión, la de todas las AFP (con el fondo de solidaridad); en ARL, el total de la ARL. Y la **fecha de pago** que dice tu soporte.\n' +
                      'Si pagas una planilla propia con tu IBC, no la marques. La planilla anexa tiene su propia casilla.'; } },
+          { texto: '¿Cuándo es obligatoria la planilla anexa?', responde: function () {
+              return 'La **planilla anexa** va **completa o no va**. Si subes en **Documentos** el **PDF de la planilla anexa** o su **baucher**, en **RELACIÓN DE PLANILLA** → «Tengo una planilla anexa» tienes que relacionar su **N°**, el **mes**, la **base de cotización** y los aportes a **salud**, **pensión** y **ARL** (si alguno es cero, escribe 0).\n' +
+                     'Al revés también: si relacionas datos de una planilla anexa, tienes que subir **los dos adjuntos**. La app te señala lo que falta apenas lo escribes o lo subes, y no deja radicar ni reportar sin eso.\n' +
+                     'Si no tienes planilla anexa, toca **«Limpiar la planilla anexa»** y quita sus adjuntos.'; } },
           { texto: '¿Puedo repetir la planilla de otra cuenta?', responde: function () {
               return 'No. Cada cuenta lleva **su propia planilla**, la que pagaste para ese periodo. ' +
                      'El **N° de planilla** y el de la **planilla anexa** no pueden ser uno que ya usaste en otra cuenta **del mismo contrato**, y la anexa no puede llevar el mismo número de la planilla. La app te avisa apenas lo escribes.\n' +

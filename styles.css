@@ -2561,6 +2561,13 @@
 .cta-error--doc { margin: 0 0 10px; }
 .cta-inp.cta-inp--mal { border-color: var(--k-malo); }
 .cta-inp.cta-inp--mal:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-malo) 18%, transparent); }
+/* 10/12 · planilla anexa completa: el aviso arriba de la anexa y cada campo que falta señalado */
+.cta-anexa-falta { margin: 4px 0 12px; }
+.cta-anexa-falta[hidden] { display: none; }
+.cta-anexa-falta span { display: block; }
+.cta-anexa-falta span + span { margin-top: 4px; }
+.cta-inp.cta-inp--falta { border-color: var(--k-malo); }
+.cta-inp.cta-inp--falta:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-malo) 18%, transparent); }
 .tv-cform [hidden], .tv [hidden] { display: none !important; }
 /* sin sesión (entrada): el video suelto */
 .tv-pantalla--h .tv-pantalla__rep { inset: 64px 0 120px; }

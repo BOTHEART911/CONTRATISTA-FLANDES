@@ -429,6 +429,11 @@
   function estadoBloque(b) {
     if (b.id === 'documentos') {
       var faltan = ARCHIVOS.filter(function (a) { return a.obliga && !tieneArchivo(a.k); });
+      /* 10/12 · con datos de planilla anexa, sus dos adjuntos también obligan */
+      var faltaAx = anexaFaltanArchivos();
+      if (!faltan.length && faltaAx.length) {
+        return { clase: 'falta', icono: '!', anexa: true, detalle: 'Falta ' + faltaAx.map(function (a) { return a[1]; }).join(' y ') };
+      }
       if (!faltan.length) {
         var n = ARCHIVOS.filter(function (a) { return tieneArchivo(a.k); }).length;
         return { clase: 'ok', icono: K.icono('check', 15), detalle: n + (n === 1 ? ' documento cargado' : ' documentos cargados') };
@@ -452,6 +457,11 @@
     }
     /* 23/10 · con un periodo que no deja radicar hoy, el bloque no queda listo */
     if (!vacios.length && b.id === 'fechas' && textoRadicacion()) return { clase: 'falta', icono: '!', detalle: 'La radicación va después del fin del periodo' };
+    /* 10/12 · planilla anexa con adjunto o con algún dato: va completa */
+    if (b.id === 'planilla' && anexaFaltanCampos().length) {
+      return { clase: 'falta', icono: '!', anexa: true,
+        detalle: vacios.length ? 'Te faltan ' + vacios.length + ' datos y completar la planilla anexa' : 'Completa la planilla anexa' };
+    }
     if (!vacios.length) return { clase: 'ok', icono: K.icono('check', 15), detalle: resumenBloque(b) };
     return {
       clase: 'falta', icono: '!',
@@ -591,7 +601,8 @@
     if (marcas.length) falta.push('completar lo que dejó el asistente en la ' + marcas.join('; '));
     BLOQUES.forEach(function (b) {
       var e = estadoBloque(b);
-      if (e.clase !== 'ok') falta.push(b.titulo.toLowerCase());
+      if (e.clase !== 'ok') falta.push(e.anexa ? (b.id === 'documentos' ? 'adjuntar ' + anexaFaltanArchivos().map(function (a) { return a[1]; }).join(' y ')
+        : 'completar la planilla anexa (' + anexaFaltanCampos().map(function (c) { return c[1]; }).join(', ') + ')') : b.titulo.toLowerCase());
     });
     return falta;
   }
@@ -843,7 +854,7 @@
     /* La planilla anexa se abre solo si hace falta: son otros nueve campos
        que el 90% de la gente no usa nunca. */
     var det = K.nodo('<details class="cta-anexa"><summary>Tengo una planilla anexa</summary></details>');
-    if (String(D.planillaA || '').trim()) det.open = true;
+    if (String(D.planillaA || '').trim() || anexaEnUso()) det.open = true;   /* 10/12 · con adjunto de la anexa, abierta */
     s.appendChild(det);
 
     var inPlanA = campoTexto(det, 'planillaA', 'N° de planilla anexa', '', 'numeric');
@@ -859,6 +870,7 @@
       sel2.appendChild(o);
     });
     sel2.addEventListener('change', function () { D.mesPlanillaA = sel2.value; recordar(); });
+    sel2.dataset.campo = 'mesPlanillaA';   /* 10/12 · para señalarlo si falta */
     g2.appendChild(sel2);
     var empA = casillaEmpleados(det, 'A');
     campoPesos(det, 'baseA', 'Base de cotización (anexa)', '');
@@ -888,9 +900,89 @@
       empA.repintar();   /* 26/11 · la casilla de empleados también se desmarca */
       anexaSolos();   /* sin base, los aportes vuelven a quedar bloqueados */
       revMin();
-      K.aviso('Planilla anexa vacía. Se guardará así.', 'info');
+      revAnexa();
+      K.aviso(anexaArchivos() ? 'Datos de la anexa borrados. Quita también sus adjuntos en Documentos.' : 'Planilla anexa vacía. Se guardará así.', 'info');
     });
     det.appendChild(limpiar);
+
+    /* 10/12 · PLANILLA ANEXA COMPLETA: el aviso va arriba de la anexa y señala cada campo que falta, al escribir */
+    var avA = K.nodo('<div class="cta-error cta-anexa-falta" role="alert" hidden></div>');
+    det.insertBefore(avA, det.querySelector('summary').nextSibling);
+    function revAnexa() {
+      var fc = anexaFaltanCampos(), fa = anexaFaltanArchivos();
+      K.$$('[data-campo]', det).forEach(function (i) {
+        var mal = fc.some(function (c) { return c[0] === i.dataset.campo; });
+        i.classList.toggle('cta-inp--falta', mal);
+        if (mal) i.setAttribute('aria-required', 'true');
+      });
+      avA.hidden = !fc.length && !fa.length;
+      avA.innerHTML = avisoAnexaHtml(fc, fa, 'planilla');
+      if (fc.length || fa.length) det.open = true;
+    }
+    var tAnexa = null;
+    var alCambiarAnexa = function () { clearTimeout(tAnexa); tAnexa = setTimeout(revAnexa, 0); };   /* después de que el campo guardó en D */
+    det.addEventListener('input', alCambiarAnexa);
+    det.addEventListener('change', alCambiarAnexa);
+    revAnexa();
+  }
+
+  /* ---------- 10/12 · PLANILLA ANEXA COMPLETA (Oss) ----------
+
+     Caso HECTOR ANDRES MARTINEZ CRUZ (contrato 091, cuenta 4): subió el PDF de
+     la planilla anexa y su baucher, pero no relacionó los valores. La anexa va
+     completa o no va: si trae su PDF, su baucher o algún dato (N°, mes, un
+     valor mayor que cero o la casilla de empleados), son obligatorios el N°,
+     el mes, la base (salvo planilla de empleados), salud, pensión y ARL (el 0
+     vale) y los dos adjuntos. Se avisa al instante en Relación de planilla y
+     en Documentos, y el botón de radicar no se deja pulsar. El CORE lo vuelve
+     a exigir al guardar y al reportar (Anexa1210.gs). */
+  var ANEXA_CAMPOS = [['planillaA', 'N° de planilla anexa'], ['mesPlanillaA', 'mes'], ['baseA', 'base de cotización'],
+    ['saludA', 'salud'], ['pensionA', 'pensión'], ['riesgosA', 'ARL']];
+  var ANEXA_ARCH = [['planilla2', 'el PDF de la planilla anexa'], ['baucher2', 'el baucher de la planilla anexa']];
+  function txtA(v) { return String(v === null || v === undefined ? '' : v).trim(); }
+  function anexaArchivos() { return ANEXA_ARCH.some(function (a) { return tieneArchivo(a[0]); }); }
+  function anexaDatos() {
+    return esEmp('A') || !!txtA(D.planillaA) || !!txtA(D.mesPlanillaA) ||
+      ['baseA', 'saludA', 'pensionA', 'riesgosA', 'cajaA', 'senaA', 'icbfA'].some(function (k) { return K.aNumero(D[k]) > 0; });
+  }
+  function anexaEnUso() { return anexaArchivos() || anexaDatos(); }
+  function anexaFaltanCampos() {
+    if (!anexaEnUso()) return [];
+    return ANEXA_CAMPOS.filter(function (c) {
+      var v = txtA(D[c[0]]);
+      if (c[0] === 'baseA') return !esEmp('A') && !(K.aNumero(v) > 0);
+      return !v;
+    });
+  }
+  function anexaFaltanArchivos() {
+    if (!anexaEnUso()) return [];
+    return ANEXA_ARCH.filter(function (a) { return !tieneArchivo(a[0]); });
+  }
+  function listaY(xs) { return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1] : (xs[0] || ''); }
+  /* El texto del aviso; 'donde' dice en qué bloque se lee (planilla o documentos) */
+  function avisoAnexaHtml(fc, fa, donde) {
+    if (!fc.length && !fa.length) return '';
+    var p = [];
+    if (fc.length) {
+      p.push((anexaArchivos() ? 'Adjuntaste la planilla anexa: relaciona sus datos. ' : 'Empezaste una planilla anexa: complétala. ') +
+        'Falta: <b>' + K.esc(listaY(fc.map(function (c) { return c[1]; }))) + '</b>' +
+        (donde === 'documentos' ? ' (en <b>Relación de planilla</b> → «Tengo una planilla anexa»).' : '.'));
+    }
+    if (fa.length) {
+      p.push('Adjunta también <b>' + K.esc(listaY(fa.map(function (a) { return a[1]; }))) + '</b>' +
+        (donde === 'planilla' ? ' (en <b>Documentos</b> → «Adjuntaré planilla anexa»).' : '.'));
+    }
+    p.push('Si no tienes planilla anexa, toca «Limpiar la planilla anexa»' + (anexaArchivos() ? ' y quita sus adjuntos en Documentos.' : '.'));
+    return p.map(function (x) { return '<span>' + x + '</span>'; }).join(' ');
+  }
+  /* En Documentos: el aviso de la pestaña de la anexa se repinta al subir o quitar */
+  function revAnexaDocs() {
+    var av = document.querySelector('.cta-anexa-docs');
+    if (!av) return;
+    var fc = anexaFaltanCampos(), fa = anexaFaltanArchivos();
+    av.hidden = !fc.length && !fa.length;
+    av.innerHTML = avisoAnexaHtml(fc, fa, 'documentos');
+    if (!av.hidden && av.parentNode) av.parentNode.open = true;
   }
 
   /* ---------- 21/11 · N° DE PLANILLA SIN REPETIR (Oss) ----------
@@ -1230,6 +1322,10 @@
       if (!lista || !lista.length) return;
       var d = K.nodo('<details class="cta-anexa cta-pestana" data-pestana="' + p.k + '"><summary>' + K.esc(p.t) + '</summary></details>');
       if (lista.some(function (a) { return tieneArchivo(a.k); })) d.open = true;
+      if (p.k === 'anexa') {   /* 10/12 · planilla anexa completa */
+        if (anexaEnUso()) d.open = true;
+        d.appendChild(K.nodo('<div class="cta-error cta-anexa-falta cta-anexa-docs" role="alert" hidden></div>'));
+      }
       lista.forEach(function (a) { d.appendChild(ficha(a)); });
       s.appendChild(d);
     });
@@ -1238,6 +1334,7 @@
     if (primera.some(function (a) { return tieneArchivo(a.k); })) det.open = true;
     primera.forEach(function (a) { det.appendChild(ficha(a)); });
     s.appendChild(det);
+    revAnexaDocs();
   }
 
   /* 30/09 · Una casilla NUEVA (nuevo:true) solo se pinta si el CORE ya la
@@ -1267,6 +1364,7 @@
 
   function pintarFicha(cuerpo, a) {
     cuerpo.innerHTML = '';
+    if (a.pestana === 'anexa') setTimeout(revAnexaDocs, 0);   /* 10/12 · al subir o quitar un adjunto de la anexa */
     var url = E.archivos ? E.archivos[a.k] : '';
 
     if (url) {
@@ -1524,7 +1622,8 @@
         ['Cobras', K.pesos(D.cobro)],
         E.rpCesion && E.rpCesion.pedir ? ['RP de la cesión', rpCesionCompleto()] : null,
         ['Te queda', K.pesos(nuevoSaldo())],
-        ['Planilla', String(D.planilla) + ' de ' + D.mesPlanilla]
+        ['Planilla', String(D.planilla) + ' de ' + D.mesPlanilla],
+        anexaEnUso() ? ['Planilla anexa', String(D.planillaA) + ' de ' + D.mesPlanillaA] : null   /* 10/12 */
       ].filter(Boolean),
       nota: 'Después de guardarla, repórtala en ESTADO DE CUENTA para que tu supervisor(a) la revise.',
       si: E.puerta === 'corregir' ? 'Guardar corrección' : 'Radicar',
