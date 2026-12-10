@@ -347,6 +347,9 @@
     K.piezas.banner.atras(function () { salir(); });
 
     caja.appendChild(cabecera());
+    /* 10/12 · CUENTA ANTICIPADA del cierre de diciembre: cómo escribir lo hecho y lo programado (con voz, una vez por cuenta) */
+    var ant = tarjetaAnticipada();
+    if (ant) caja.appendChild(ant);
     /* 27/10 · RECOMENDACIONES PARA TU PRÓXIMA CUENTA (las dejó tu supervisor al aprobar la anterior) */
     if (E.recomendaciones) caja.appendChild(tarjetaRecomendaciones());
 
@@ -370,6 +373,59 @@
 
     montarInsights();
     K.piezas.creditos.montar(caja);
+  }
+
+  /* ══════════════ 10/12 · CUENTA ANTICIPADA (cierre de diciembre) ══════════════
+     Desde el día de liberación (Diciembre1210.gs), la penúltima y la última cuenta
+     se reportan antes de que termine el periodo. El CORE manda E.anticipada
+     ({ref: 'aaaa-mm-dd' de hoy, fin si ya se sabe}) en borradorEstado, sin viaje
+     nuevo. Lo hecho va en pasado y lo de los días que aún no trabaja, como
+     programado: los bombillos no lo castigan (kit/informe-cuentas.js). */
+  function antCtx(per) {
+    var a = E && E.anticipada;
+    if (!a || !a.ref) return null;
+    var V = K.piezas.variacion;
+    var c = { ref: a.ref, fin: (per && per.hasta) || a.fin || '' };
+    return V && V.anticipadaCtx ? V.anticipadaCtx(c) : c;
+  }
+  function fechaLarga(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    return m ? (+m[3]) + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+m[2] - 1] : '';
+  }
+  var ANT_TXT = 'Tu cuenta va antes de que termine tu periodo. Lo que ya hiciste, escríbelo en pasado. ' +
+    'Para los días que aún no has trabajado, escribe lo que tienes programado, en una frase aparte. ' +
+    'Por ejemplo: «Del 18 al 24 de diciembre se tiene programado realizar dos jornadas recreativas con 40 niños de la vereda Kamala». ' +
+    'No mezcles lo hecho con lo programado en la misma frase.';
+  function tarjetaAnticipada() {
+    var c = antCtx(null);
+    if (!c) return null;
+    var hasta = c.fin ? fechaLarga(c.fin) : '';
+    var t = K.nodo(
+      '<section class="var-ant" aria-labelledby="var-ant-t">' +
+      '  <p class="var-ant__eti">' + K.icono('calendario', 14) + ' Cierre de diciembre · cuenta anticipada</p>' +
+      '  <h3 class="var-ant__t" id="var-ant-t">Escribe lo que hiciste y lo que tienes programado</h3>' +
+      '  <p class="var-ant__p">Tu cuenta ' + K.esc(String(E.informe)) + ' va antes de que termine tu periodo' + (hasta ? ' (' + K.esc(hasta) + ')' : '') +
+           '. Puedes relacionar lo que proyectas hacer en los días que aún no has trabajado. Lo programado no te baja los bombillos y su soporte no se exige todavía.</p>' +
+      '  <div class="var-ant__ej">' +
+      '    <p><b>Lo que ya hiciste · en pasado</b>«El 5 de diciembre se entregaron 30 balones a la escuela de la vereda Kamala.»</p>' +
+      '    <p><b>Lo que tienes programado · en una frase aparte</b>«Del 18 al 24 de diciembre se tiene programado realizar dos (2) jornadas recreativas con 40 niños de la vereda Kamala.»</p>' +
+      '  </div>' +
+      '  <p class="var-ant__p">No mezcles las dos cosas en la misma frase: si escribes en pasado algo de un día que todavía no llega, la app te lo avisa.</p>' +
+      '  <div class="var-ant__acc"></div>' +
+      '</section>');
+    var D = window.DICIEMBRE;
+    if (D && D.hablar) {
+      var acc = t.querySelector('.var-ant__acc');
+      var b = K.nodo('<button type="button" class="kit-btn kit-btn--plano"></button>');
+      var pintarB = function (sn) { b.innerHTML = K.icono(sn ? 'parar' : 'altavoz', 16) + '<span>' + (sn ? 'Detener' : 'Escuchar') + '</span>'; };
+      pintarB(false);
+      b.addEventListener('click', function () { K.vibrar && K.vibrar(8); if (D.suena && D.suena()) D.parar(); else D.hablar(ANT_TXT); });
+      if (D.oir) D.oir(function (sn) { if (b.isConnected) pintarB(sn); });
+      acc.appendChild(b);
+      /* la voz habla sola UNA vez por cuenta (no en cada obligación ni cada día) */
+      if (D.decirUnaVez) setTimeout(function () { if (t.isConnected) D.decirUnaVez('anticipada-' + (E.idContrato || E.contrato || '') + '-' + E.informe, ANT_TXT); }, 700);
+    }
+    return t;
   }
 
   /* 27/10 · llegan en borradorEstado (mismo viaje). Se quedan hasta que las marque como leídas. */
@@ -608,7 +664,7 @@
     try { yo = K.piezas.sesion && K.piezas.sesion.yo ? K.piezas.sesion.yo() : null; } catch (e) {}
     var primera = !(Number(E.informe) > 1);
     var r = RD.crear({
-      app: 'CONTRATISTA', n: o.n, informe: E.informe, obligacion: o.texto, area: area,
+      app: 'CONTRATISTA', n: o.n, informe: E.informe, obligacion: o.texto, area: area, anticipada: !!antCtx(null),
       nombre: (yo && (yo.nombre || yo.nombres)) || '',
       contexto: function () {
         var p = precargarAnteriores();
@@ -622,7 +678,7 @@
             periodo: per.sinPeriodo ? null : per,
             anteriores: prev.map(function (x2) { return x2.texto; }),
             extra: d.redaccion || null,
-            medir: function (t) { return V.medir(I, t, P, { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: ((evidencias[i] || []).length) + ((archivos[i] || []).length), nContrato: d.contrato || '', n: o.n || i + 1, hermanas: hermanas(i), informe: E.informe, total: E.total }); }
+            medir: function (t) { return V.medir(I, t, P, { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: ((evidencias[i] || []).length) + ((archivos[i] || []).length), nContrato: d.contrato || '', n: o.n || i + 1, hermanas: hermanas(i), informe: E.informe, total: E.total, anticipada: antCtx(per) }); }
           };
         });
       },
@@ -694,7 +750,7 @@
       var TA = K.piezas.teayudo, ayuda = null;
       if (TA) ayuda = TA.crear({
         app: 'CONTRATISTA', n: o.n, informe: E.informe, obligacion: o.texto, area: area,
-        medir: function (txt) { return V.medir(I, txt, P, { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: soporte(), nContrato: d.contrato || '', n: o.n || i + 1, hermanas: hermanas(i), informe: E.informe, total: E.total }); },
+        medir: function (txt) { return V.medir(I, txt, P, { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: soporte(), nContrato: d.contrato || '', n: o.n || i + 1, hermanas: hermanas(i), informe: E.informe, total: E.total, anticipada: antCtx(per) }); },
         alUsar: function (txt) {
           area.value = txt;
           try { area.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { textos[i] = area.value; cuenta.textContent = area.value.length; sucio = true; respaldar(); }
@@ -718,7 +774,7 @@
       }
       function medirYa() {
         var t0 = performance.now();
-        var R = V.medir(I, area.value, P, { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: soporte(), nContrato: d.contrato || '', avisarPeriodo: true, n: o.n || i + 1, hermanas: hermanas(i), informe: E.informe, total: E.total });
+        var R = V.medir(I, area.value, P, { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: soporte(), nContrato: d.contrato || '', avisarPeriodo: true, n: o.n || i + 1, hermanas: hermanas(i), informe: E.informe, total: E.total, anticipada: antCtx(per) });
         ultimo = R;
         var vacio = !String(area.value || '').trim();
         pas.innerHTML = vacio ? '<span class="var-pas var-pas--gen">Escribe la actividad de este periodo y se encienden tus bombillos</span>' : V.pastilla(R);
@@ -727,7 +783,7 @@
         luces.innerHTML = '';
         if (!vacio) luces.appendChild(V.bombillos(R, 'contratista', function (k, rangos) {
           if (k < 0) { ver.hidden = modoVer !== 'rep'; if (!ver.hidden) pintarVer(R.rep, 'var-rep'); return; }
-          modoVer = 'b'; ver.hidden = false; pintarVer(rangos, k === 0 ? 'var-rep' : 'var-hit');
+          modoVer = 'b'; ver.hidden = false; pintarVer(rangos, k === 0 ? 'var-rep' : k === 'proy' ? 'var-proy' : 'var-hit');
         }));
         /* 10/11 · dijo en «Redactemos juntos» que SÍ sube evidencia: el soporte queda naranja hasta que la suba */
         if (!vacio && evidPend[i] === 'si' && !soporte()) {
@@ -781,9 +837,13 @@
       '  </div>' +
       '  <div class="kit-tarjeta edi__campo">' +
       '    <label class="edi__lab" for="edi-act">Actividades ejecutadas para su cumplimiento</label>' +
-      '    <textarea id="edi-act" class="edi__area" rows="8" ' +
-      '      placeholder="Redacta de forma cuantitativa y usando verbos en pasado, las ' +
-      '      actividades que realizaste en este periodo."></textarea>' +
+      (antCtx(null)
+        ? '    <p class="edi__ant">' + K.icono('calendario', 14) + ' <span>Cuenta anticipada: lo que ya hiciste, en pasado; lo de los días que aún no trabajas, en una frase aparte como programado («Del … al … se tiene programado…»).</span></p>' +
+          '    <textarea id="edi-act" class="edi__area" rows="8" ' +
+          '      placeholder="En pasado, lo que ya hiciste en este periodo. En una frase aparte, lo que tienes programado: Del 18 al 24 de diciembre se tiene programado…"></textarea>'
+        : '    <textarea id="edi-act" class="edi__area" rows="8" ' +
+          '      placeholder="Redacta de forma cuantitativa y usando verbos en pasado, las ' +
+          '      actividades que realizaste en este periodo."></textarea>') +
       '    <p class="edi__cuenta"><span id="edi-cuenta">0</span> caracteres</p>' +
       '  </div>' +
       '  <div class="kit-tarjeta edi__evi edi__bloque">' +

@@ -2662,3 +2662,7 @@
   .dic { animation: dic-entra .22s cubic-bezier(.2, .8, .2, 1); }
   @keyframes dic-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
+
+/* 10/12 · cuenta anticipada (cierre de diciembre): recordatorio corto sobre el campo */
+.edi__ant { margin: 0 0 8px; display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border: 1px solid var(--k-linea); border-radius: var(--k-r-sm, 8px); background: var(--k-fondo); font-size: .84rem; line-height: 1.4; }
+.edi__ant svg { flex: 0 0 auto; margin-top: 2px; color: var(--k-marca); }

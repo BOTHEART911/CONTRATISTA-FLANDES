@@ -93,6 +93,27 @@
     return true;
   }
 
+  /**
+   * 10/12 · Habla sola UNA vez por clave para siempre (la cuenta anticipada: una vez por
+   * cuenta, no en cada obligación ni cada día). Mismas reglas: tras el primer toque, sin
+   * cortar otro audio y respetando el apagado. Se recuerdan las últimas 40 claves.
+   */
+  function decirUnaVez(clave, t) {
+    var p = prefs();
+    if (p.apagada) return false;
+    var ua = navigator.userActivation;
+    if (ua && !ua.hasBeenActive) return false;
+    p.unaVez = p.unaVez || [];
+    if (p.unaVez.indexOf(clave) >= 0) return false;
+    if (suena()) return false;
+    p.unaVez.push(clave);
+    if (p.unaVez.length > 40) p.unaVez = p.unaVez.slice(-40);
+    guardarPrefs(p);
+    hablar(t);
+    return true;
+  }
+  function oir(fn) { if (typeof fn === 'function') oyentes.push(fn); }
+
   /* ══════════════ la tarjeta del aviso ══════════════ */
   var ICONO = { ultima: 'calendario', penultima: 'calendario', atrasado: 'vencido' };
 
@@ -167,5 +188,5 @@
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function largo(t) { var d = aFecha(t); return d ? DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] : t; }
 
-  window.DICIEMBRE = { tarjeta: tarjeta, fechaAuto: fechaAuto, decir: decir, hablar: hablar, parar: parar, largo: largo };
+  window.DICIEMBRE = { tarjeta: tarjeta, fechaAuto: fechaAuto, decir: decir, decirUnaVez: decirUnaVez, hablar: hablar, parar: parar, suena: suena, oir: oir, largo: largo };
 }());
