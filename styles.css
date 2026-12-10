@@ -2618,3 +2618,40 @@
 .dc-acta__op small { color: var(--k-tinta-2); font-size: .82rem; }
 .dc-modal__p { margin: 0 0 10px; font-size: 1rem; line-height: 1.45; color: var(--k-tinta); }
 .dc-modal__nota { margin: 0; font-size: .88rem; line-height: 1.45; color: var(--k-tinta-2); }
+
+/* ══════════════ 10/12/2026 · CIERRE DE DICIEMBRE (js/diciembre.js) ══════════════
+   Aviso por grupo con voz. Borde completo (sin franja lateral), tokens del kit. */
+.dic {
+  margin: 0 0 14px; padding: 14px 16px;
+  border-radius: var(--k-r-md);
+  background: var(--k-papel);
+  border: 1.5px solid rgba(var(--k-marca-rgb), .28);
+  box-shadow: var(--k-sombra-1);
+}
+.dic--urge { border-color: var(--k-aviso); background: var(--k-aviso-fondo); }
+.dic__eti {
+  margin: 0 0 6px; display: flex; align-items: center; gap: 6px;
+  font: 600 .72rem/1 var(--k-fuente); letter-spacing: .6px; text-transform: uppercase;
+  color: var(--k-marca);
+}
+.dic--urge .dic__eti { color: var(--k-aviso); }
+.dic__t { margin: 0 0 6px; font: 600 1.05rem/1.3 var(--k-fuente-titulo); color: var(--k-tinta); }
+.dic__p { margin: 0; font: 400 .95rem/1.5 var(--k-fuente); color: var(--k-tinta-2); }
+.dic__acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dic__acc .kit-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.dic__apagar {
+  margin-top: 6px; min-height: 44px; padding: 0 2px; background: none; border: 0; cursor: pointer;
+  font: 500 .85rem/1 var(--k-fuente); color: var(--k-apagado); text-decoration: underline; text-underline-offset: 3px;
+}
+:root[data-tema="oscuro"] .dic--urge { color: var(--k-tinta); }
+/* la radicación que pone la app: una sola fecha, sin escoger */
+.cta-radica--auto .cta-fecha { cursor: default; }
+.cta-radica__auto {
+  display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 12px;
+  border-radius: var(--k-r-sm); border: 1.5px solid rgba(var(--k-marca-rgb), .3); background: rgba(var(--k-marca-rgb), .06);
+  font: 600 1rem/1.3 var(--k-fuente-titulo); color: var(--k-tinta);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dic { animation: dic-entra .22s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes dic-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}

@@ -271,6 +271,7 @@
     }
 
     if (E.puerta !== 'ingresar' && E.puerta !== 'corregir') {
+      avisoDiciembre(caja);
       caja.appendChild(puertaCerrada());
       K.piezas.creditos.montar(caja);
       return;
@@ -279,6 +280,7 @@
     if (BLOQUE) { caja.appendChild(pintarBloque(caja)); return; }
 
     caja.appendChild(cabecera());
+    avisoDiciembre(caja);
     caja.appendChild(indice(caja));
     caja.appendChild(pieDeAccion(caja));
     K.piezas.creditos.montar(caja);
@@ -651,11 +653,25 @@
     s.appendChild(av);
     function revisar() {
       var t = textoRadicacion();
+      /* 10/12 · con fecha automática se dice cuál queda, apenas hay fin del periodo */
+      var auto = radicacionAuto();
+      if (!t && auto) t = 'Cierre de diciembre: con este fin del periodo, tu radicación queda el ' + window.DICIEMBRE.largo(auto) + '. La pone la app; no tienes que escogerla.';
       av.hidden = !t;
       av.textContent = t;
     }
     inFin.addEventListener('change', revisar);
     revisar();
+  }
+
+  /* 10/12 · CIERRE DE DICIEMBRE (Diciembre1210.gs): el aviso por grupo, con voz */
+  function avisoDiciembre(caja) {
+    if (!E || !E.diciembre || !window.DICIEMBRE) return;
+    var t = window.DICIEMBRE.tarjeta(E.diciembre);
+    if (t) caja.appendChild(t);
+  }
+  /* 10/12 · penúltima y última: la fecha de radicación la pone la app ('' si aún no hay fin del periodo) */
+  function radicacionAuto() {
+    return (E && E.radicacionAuto && window.DICIEMBRE) ? window.DICIEMBRE.fechaAuto(E.radicacionAuto, D.finPeriodo) : null;
   }
 
   /* dd/mm/aaaa -> número para comparar (0 si no es fecha) */
@@ -665,11 +681,17 @@
   }
   /* Las fechas de radicación que el CORE ofrece hoy y que caen DESPUÉS del fin del periodo. */
   function radicacionValidas() {
+    var auto = radicacionAuto();
+    if (auto !== null) return auto ? [auto] : [];
     var fin = diaNum(D.finPeriodo);
     return (E.fechasRadicacion || []).filter(function (f) { return !fin || diaNum(f) > fin; });
   }
   /* '' si el periodo deja radicar hoy; si no, por qué. */
   function textoRadicacion() {
+    if (radicacionAuto() !== null) {
+      if (diaNum(D.inicioPeriodo) && diaNum(D.finPeriodo) && diaNum(D.finPeriodo) < diaNum(D.inicioPeriodo)) return 'El fin del periodo es anterior al inicio.';
+      return '';
+    }
     var todas = E.fechasRadicacion || [];
     if (!diaNum(D.finPeriodo) || !todas.length) return '';
     if (diaNum(D.inicioPeriodo) && diaNum(D.finPeriodo) < diaNum(D.inicioPeriodo)) return 'El fin del periodo es anterior al inicio.';
@@ -1445,6 +1467,23 @@
     /* 23/10 · solo las que caen DESPUÉS del fin del periodo (Oss); el CORE lo vuelve a exigir */
     var opciones = radicacionValidas();
     if (opciones.indexOf(D.fechaRadicacion) < 0) D.fechaRadicacion = '';
+    /* 10/12 · CIERRE DE DICIEMBRE: en la penúltima y la última no se escoge, la pone la app */
+    var auto = radicacionAuto();
+    if (auto) {
+      D.fechaRadicacion = auto;
+      recordar();
+      var ga = K.nodo('<div class="cta-radica cta-radica--auto"><p class="cta-radica__t">Tu fecha de radicación</p>' +
+        '<p class="cta-radica__p"></p><p class="cta-radica__auto"></p></div>');
+      ga.querySelector('.cta-radica__p').textContent = E.radicacionAuto.tipo === 'ultima'
+        ? 'Es tu última cuenta: la pone la app según el fin de tu periodo (si ya terminó, el día hábil de hoy).'
+        : 'Es tu penúltima cuenta: la pone la app, el día hábil siguiente al fin de tu periodo.';
+      ga.querySelector('.cta-radica__auto').innerHTML = K.icono('calendario', 18) + '<span></span>';
+      ga.querySelector('.cta-radica__auto span').textContent = window.DICIEMBRE.largo(auto).replace(/^./, function (c) { return c.toUpperCase(); });
+      cuerpo.insertBefore(ga, cuerpo.firstChild);
+      boton.disabled = false;
+      window.DICIEMBRE.decir('radica-' + auto, 'Tu radicación queda el ' + window.DICIEMBRE.largo(auto) + '.');
+      return;
+    }
     var g = K.nodo('<div class="cta-radica"><p class="cta-radica__t">¿Qué día radicas?</p>' +
       '<p class="cta-radica__p">Es el día en que Contratación recibe tu cuenta.</p><div class="cta-fechas"></div></div>');
     var fila = g.querySelector('.cta-fechas');

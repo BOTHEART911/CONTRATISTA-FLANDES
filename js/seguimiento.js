@@ -302,6 +302,8 @@
     ref.addEventListener('click', function () { K.vibrar(8); recargar(); });
     barra.appendChild(ref);
     CAJA.appendChild(barra);
+    /* 10/12 · CIERRE DE DICIEMBRE: el aviso por grupo, con voz (js/diciembre.js) */
+    if (S.diciembre && window.DICIEMBRE) { var dic = window.DICIEMBRE.tarjeta(S.diciembre); if (dic) CAJA.appendChild(dic); }
     CAJA.appendChild(K.nodo('<section class="kit-tarjeta seg-contrato" id="seg-contrato"></section>'));
     CAJA.appendChild(K.nodo('<div class="seg-cuenta" id="seg-cuenta"></div>'));
     CAJA.appendChild(K.nodo('<section class="kit-tarjeta seg-plan" id="seg-plan"></section>'));
@@ -502,6 +504,9 @@
     var zona = caja.querySelector('.seg-accion__botones');
     var reporta = a.botones.some(function (b) { return b.accion === 'reportarCuenta' || b.accion === 'reportarPlan'; });
     var habil = S.habil && S.habil.ok !== false;
+    /* 10/12 · diciembre: las correcciones tienen su propio horario (fines de semana hasta el 31 y después del límite) */
+    var habilC = S.habilCorreccion ? S.habilCorreccion.ok !== false : habil;
+    var hDe = function (b) { return (b.tipo === 'correccion' && S.habilCorreccion) ? habilC : habil; };
     /* 30/10 · CANDADO DE DATOS: sin datos personales y del contrato completos no
        se reporta la cuenta (el CORE también lo frena). Sale del arranque: sin viaje. */
     var cand = null;
@@ -511,7 +516,7 @@
       var esReporte = b.accion === 'reportarCuenta' || b.accion === 'reportarPlan';
       var boton = K.nodo('<button type="button" class="kit-btn ' + (k === 0 ? 'kit-btn--marca' : '') + '">' +
         K.esc(BOTON[b.texto] || b.texto) + '</button>');
-      if (esReporte && !habil) boton.disabled = true;
+      if (esReporte && !hDe(b)) boton.disabled = true;
       if (b.accion === 'reportarCuenta' && cand) boton.disabled = true;
       boton.addEventListener('click', function () {
         if (b.accion === 'ir') { location.hash = '#/' + b.destino; return; }
@@ -519,8 +524,10 @@
       });
       zona.appendChild(boton);
     });
-    if (reporta && !habil) {
-      caja.appendChild(K.nodo('<p class="seg-accion__horario">' + K.icono('reloj', 15) + ' ' + K.esc(S.habil.motivo || '') + '</p>'));
+    var bloqueados = a.botones.filter(function (b) { return (b.accion === 'reportarCuenta' || b.accion === 'reportarPlan') && !hDe(b); });
+    if (reporta && bloqueados.length) {
+      var mot = (bloqueados[0].tipo === 'correccion' && S.habilCorreccion) ? S.habilCorreccion.motivo : S.habil.motivo;
+      caja.appendChild(K.nodo('<p class="seg-accion__horario">' + K.icono('reloj', 15) + ' ' + K.esc(mot || '') + '</p>'));
     }
     if (frenaCuenta) {
       var p = [];

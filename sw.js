@@ -87,6 +87,7 @@ var ARMAZON = [
    */
   './kit/iconos.js',
   './kit/confirmar.js',
+  './js/diciembre.js',
   './js/cuenta.js',
   /* 4.7 · el estado de cuenta y el exportador de los egresos */
   './js/seguimiento.js',

@@ -457,6 +457,12 @@
 
   /* ---------- inicio ---------- */
 
+  /* 10/12 · el aviso de diciembre del 'inicio' (null fuera de diciembre o si ya reportó todas) */
+  function tarjetaDiciembre() {
+    if (!ARRANQUE || !ARRANQUE.diciembre || !window.DICIEMBRE) return null;
+    return window.DICIEMBRE.tarjeta(ARRANQUE.diciembre);
+  }
+
   function vistaInicio() {
     /* 18/11/2026 · NUEVO INICIO (maqueta aprobada por Oss).
        Arriba la cuenta en curso, con su paso y el botón para seguir; luego
@@ -483,6 +489,9 @@
     /* 18/11 · ACTIVO con su última cuenta PAGADA: la pregunta del nuevo contrato del SECOP II */
     var tNuevo = tarjetaNuevoContrato();
     if (tNuevo) caja.appendChild(tNuevo);
+    /* 10/12 · CIERRE DE DICIEMBRE: el aviso por grupo, con voz (js/diciembre.js); llega en el mismo 'inicio' */
+    var tDic = tarjetaDiciembre();
+    if (tDic) caja.appendChild(tDic);
 
     /* dos columnas en PC (principal y lado); en el celular se intercalan
        con 'order' para que lo último pagado quede bajo la cuenta en curso */
@@ -546,6 +555,7 @@
         .then(function () {
           if (esNotificado()) { enrutar(); return; }
           if (!tNuevo) { tNuevo = tarjetaNuevoContrato(); if (tNuevo) caja.insertBefore(tNuevo, rejilla); }
+          if (!tDic) { tDic = tarjetaDiciembre(); if (tDic) caja.insertBefore(tDic, rejilla); }
           filaTut.hidden = !tutorialesActivos();
           pintarHolaContrato(saludo);
           pintarHero(hero, reciente);
