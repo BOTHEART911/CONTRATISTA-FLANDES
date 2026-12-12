@@ -2666,3 +2666,26 @@
 /* 10/12 · cuenta anticipada (cierre de diciembre): recordatorio corto sobre el campo */
 .edi__ant { margin: 0 0 8px; display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border: 1px solid var(--k-linea); border-radius: var(--k-r-sm, 8px); background: var(--k-fondo); font-size: .84rem; line-height: 1.4; }
 .edi__ant svg { flex: 0 0 auto; margin-top: 2px; color: var(--k-marca); }
+
+/* ══════ 11/12 · CONTRATO ANTERIOR CON SU ÚLTIMA CUENTA EN PAGO (js/app.js · NuevoContrato1211.gs) ══════
+   Borde completo de 1 px (sin franja lateral), la línea del pago en pastillas
+   y el paso actual con el acento de «en curso» del DESIGN.md. */
+.ant-lista { display: grid; gap: 12px; margin: 12px 0 4px; }
+.ant-tarjeta { padding: 16px; border: 1px solid var(--k-linea); border-radius: 18px; background: var(--k-papel); box-shadow: none; }
+.ant-cab { display: flex; gap: 12px; align-items: flex-start; }
+.ant-ico { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--k-marca); background: var(--k-papel-2); }
+.ant-txt { min-width: 0; }
+.ant-eti { margin: 0 0 2px; font: 600 .72rem/1.3 var(--k-fuente); letter-spacing: .06em; text-transform: uppercase; color: var(--k-tinta-2); }
+.ant-t { margin: 0 0 4px; font: 600 1.05rem/1.3 var(--k-fuente-titulo); color: var(--k-tinta); }
+.ant-p { margin: 0; font: 400 .92rem/1.5 var(--k-fuente); color: var(--k-tinta); }
+.ant-pasos { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; }
+.ant-paso { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 999px;
+  font: 500 .82rem/1.2 var(--k-fuente); color: var(--k-tinta-2); background: var(--k-papel-2); border: 1px solid var(--k-linea); }
+.ant-paso__punto { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid currentColor; }
+.ant-paso--hecho { color: var(--k-ok); background: var(--k-ok-fondo); border-color: transparent; }
+.ant-paso--hecho .ant-paso__punto { border: 0; }
+.ant-paso--ahora { color: #06402B; background: #fde68a; border-color: transparent; font-weight: 600; }
+.ant-pie { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ant-pie .kit-btn { min-height: 44px; }
+:root[data-tema="oscuro"] .ant-paso--ahora { color: #06402B; background: #fde68a; }
+@media (min-width: 900px) { .ant-lista { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); } }

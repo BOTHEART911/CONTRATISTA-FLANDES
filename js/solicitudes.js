@@ -747,7 +747,11 @@
     }
 
     tt.textContent = '¿Ya aceptaste un nuevo contrato en el SECOP II?';
-    pp.textContent = 'Tu contrato ' + (est.contrato || '') + ' terminó. Si ya aceptaste uno nuevo en el SECOP II, pídele a Contratación que te dé el acceso a la app con el contrato nuevo.' +
+    /* 11/12 · con la última cuenta en CERRADA, ORDEN DE PAGO o EGRESO ya se puede pedir (NuevoContrato1211.gs) */
+    var enPago = est.ultima && K.norm(est.ultima) !== 'PAGADA';
+    pp.textContent = 'Tu contrato ' + (est.contrato || '') + ' terminó' +
+      (enPago ? ' y el plan de pagos de tu última cuenta ya está aceptado (su pago sigue su curso en Estado de cuenta)' : '') +
+      '. Si ya aceptaste uno nuevo en el SECOP II, pídele a Contratación que te dé el acceso a la app con el contrato nuevo.' +
       (est.opc ? ' Ten a mano tu clausulado: te pediremos sus datos.' : '');
     if (est.horario && est.horario.ok === false) {
       var hor = K.nodo('<p class="nc-nota">' + K.icono('reloj', 14) + ' <span></span></p>');

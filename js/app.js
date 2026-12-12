@@ -415,6 +415,13 @@
       irA('seguimiento/certificacion');
       return;
     }
+    /* 11/12 · CONTRATO ANTERIOR CON SU ÚLTIMA CUENTA EN PAGO (NuevoContrato1211.gs): solo se mira
+       su estado de cuenta y su certificación (el CORE también corta lo que escribe) */
+    if (anteriorEnPago() && ['inicio', 'seguimiento', 'avisos', 'tutoriales'].indexOf(v) < 0) {
+      K.aviso('Este es tu contrato anterior: aquí solo ves su estado de cuenta y su certificación.', 'info', 5000);
+      irA('inicio');
+      return;
+    }
 
     /* 28/09 · con una cuenta por corregir, la opción se llama CORREGIR CUENTA */
     K.piezas.banner.vista(v === 'inicio' ? 'Contratista' : (v === 'cuenta' && porCorregir() ? 'CORREGIR CUENTA' : titulos[v]));
@@ -485,6 +492,12 @@
 
     /* 10.3 · NOTIFICADO: un solo aviso y la certificación, nada más */
     if (esNotificado()) { inicioNotificado(caja); return; }
+    /* 11/12 · la sesión está en el contrato anterior (pago en curso): solo mirar */
+    if (anteriorEnPago()) { inicioAnterior(caja); return; }
+
+    /* 11/12 · con el contrato nuevo: el anterior cuya última cuenta aún se está pagando */
+    var tAnt = tarjetaAnterior();
+    if (tAnt) caja.appendChild(tAnt);
 
     /* 18/11 · ACTIVO con su última cuenta PAGADA: la pregunta del nuevo contrato del SECOP II */
     var tNuevo = tarjetaNuevoContrato();
@@ -918,6 +931,98 @@
         if (K.recuerdo) K.recuerdo.guardar(ligero(ARRANQUE));
       }
     });
+  }
+
+  /* ══════ 11/12 · CONTRATO ANTERIOR CON SU ÚLTIMA CUENTA EN PAGO (NuevoContrato1211.gs) ══════
+     Con la última cuenta en CERRADA, ORDEN DE PAGO o EGRESO, Contratación ya puede
+     registrar el contrato nuevo: el anterior sigue ACTIVO hasta que se pague y entonces
+     se cierra solo. Al entrar va directo al nuevo; desde su inicio mira el anterior.
+     Todo viene con el inicio (ARRANQUE.contratoAnterior): cero viajes; cambiar de
+     contrato es el mismo 'elegirContrato' del login. */
+  function anteriorEnPago() { var a = ARRANQUE && ARRANQUE.contratoAnterior; return (a && a.enPago) || null; }
+  function anterioresEnPago() { var a = ARRANQUE && ARRANQUE.contratoAnterior; return (a && a.anteriores) || []; }
+
+  var PASOS_PAGO = [['CERRADA', 'Plan aceptado'], ['ORDEN DE PAGO', 'Orden de pago'], ['EGRESO', 'Egreso'], ['PAGADA', 'Pagada']];
+  function pasoPago(estado) {
+    var e = K.norm(estado || ''), n = 0;
+    PASOS_PAGO.forEach(function (p, i) { if (p[0] === e) n = i; });
+    return n;
+  }
+  function pasosPago(estado) {
+    var n = pasoPago(estado), h = '<ol class="ant-pasos" aria-label="Cómo va el pago de tu última cuenta">';
+    PASOS_PAGO.forEach(function (p, i) {
+      h += '<li class="ant-paso' + (i < n ? ' ant-paso--hecho' : (i === n ? ' ant-paso--ahora' : '')) + '"' + (i === n ? ' aria-current="step"' : '') + '>' +
+        '<span class="ant-paso__punto" aria-hidden="true">' + (i < n ? K.icono('check', 12) : '') + '</span>' + K.esc(p[1]) + '</li>';
+    });
+    return h + '</ol>';
+  }
+
+  function tarjetaAnt(x, eti, texto) {
+    return K.nodo(
+      '<section class="kit-tarjeta ant-tarjeta" aria-label="Contrato anterior ' + K.esc(x.contrato || '') + '">' +
+      '  <div class="ant-cab"><span class="ant-ico" aria-hidden="true">' + K.icono('moneda', 22) + '</span>' +
+      '  <div class="ant-txt"><p class="ant-eti">' + K.esc(eti) + '</p>' +
+      '  <h3 class="ant-t">Contrato ' + K.esc(x.contrato || '') + ' · pago en curso</h3>' +
+      '  <p class="ant-p">' + texto + '</p></div></div>' +
+      pasosPago(x.estado) +
+      '  <div class="ant-pie"></div>' +
+      '</section>');
+  }
+
+  /* En el inicio del contrato NUEVO: una tarjeta por cada anterior en pago */
+  function tarjetaAnterior() {
+    var l = anterioresEnPago();
+    if (!l.length) return null;
+    var caja = K.nodo('<div class="ant-lista"></div>');
+    l.forEach(function (x) {
+      var paso = PASOS_PAGO[pasoPago(x.estado)][1].toLowerCase();
+      var t = tarjetaAnt(x, 'Contrato anterior',
+        'Tu última cuenta' + (x.informe ? ' (la ' + K.esc(x.informe) + ')' : '') + ' va en <b>' + K.esc(paso) + '</b>. Cuando quede pagada, ese contrato se cierra solo.');
+      var b = K.nodo('<button type="button" class="kit-btn kit-btn--plano">' + K.icono('reloj', 16) + ' Ver su estado de cuenta</button>');
+      b.addEventListener('click', function () { cambiarContrato(x.idContrato, 'seguimiento', b); });
+      t.querySelector('.ant-pie').appendChild(b);
+      caja.appendChild(t);
+    });
+    return caja;
+  }
+
+  /* La sesión en el contrato ANTERIOR: su pago, su certificación y volver al nuevo */
+  function inicioAnterior(caja) {
+    var x = anteriorEnPago();
+    var paso = PASOS_PAGO[pasoPago(x.estado)][1].toLowerCase();
+    var t = tarjetaAnt(x, 'Estás viendo tu contrato anterior',
+      'Su última cuenta' + (x.informe ? ' (la ' + K.esc(x.informe) + ')' : '') + ' va en <b>' + K.esc(paso) + '</b>. Aquí solo ves su estado de cuenta y su certificación; ' +
+      'cuando quede pagada, este contrato se cierra solo. Para trabajar, vuelve a tu contrato ' + K.esc(x.contratoNuevo || '') + '.');
+    var b = K.nodo('<button type="button" class="kit-btn kit-btn--marca">' + K.icono('atras', 16) + ' Volver a mi contrato ' + K.esc(x.contratoNuevo || '') + '</button>');
+    b.addEventListener('click', function () { cambiarContrato(x.idNuevo, 'inicio', b); });
+    t.querySelector('.ant-pie').appendChild(b);
+    caja.appendChild(t);
+    caja.appendChild(lista('De este contrato', [
+      fila('Estado de cuenta', 'En qué va el pago de tu última cuenta', 'reloj', function () { irA('seguimiento'); }),
+      fila('Certificación del contrato', 'Genera el certificado de este contrato en PDF', 'documento', function () { irA('seguimiento/certificacion'); }),
+      fila('Mis notificaciones', 'Todo lo que te hemos avisado', 'campana', function () { irA('avisos'); })
+    ]));
+    app.appendChild(caja);
+    K.piezas.creditos.montar(caja);
+  }
+
+  /* Cambiar de contrato sin salir: el mismo 'elegirContrato' del login (lectura, sin rid).
+     La app recarga con el token nuevo; lo recordado era del otro contrato y se olvida. */
+  function cambiarContrato(id, destino, boton) {
+    if (!id || (boton && boton.disabled)) return;
+    if (boton) { boton.disabled = true; boton.classList.add('kit-ocupado'); }
+    K.pedir('elegirContrato', { token: K.token(), idContrato: id }, { sinToken: true, app: 'CORE' })
+      .then(function (d) {
+        if (!d || !d.token) throw new Error('El servidor no devolvió la sesión del contrato.');
+        try { if (K.recuerdo) K.recuerdo.borrar(); if (K.recordado) K.recordado.olvidarTodo(); } catch (e) {}
+        K.ponerToken(d.token);
+        location.hash = '#/' + (destino || 'inicio');
+        location.reload();
+      })
+      ['catch'](function (e) {
+        if (boton) { boton.disabled = false; boton.classList.remove('kit-ocupado'); }
+        K.aviso((e && e.message) || 'No se pudo abrir ese contrato. Inténtalo de nuevo.', 'malo', 5000);
+      });
   }
 
   /* 10.3 · el inicio del contrato NOTIFICADO (la notificación final de ADMIN) */
